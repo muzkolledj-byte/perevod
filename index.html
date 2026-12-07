@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Перевод">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Перевод</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141414);--panel:light-dark(#f3f3f1,#1f1f1f);--ink:light-dark(#151515,#f2f2f0);--mute:light-dark(#6b6b68,#9a9a96);--line:light-dark(#e2e2de,#2c2c2c);--red:#e5322d;--rs:1}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+header{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));border-bottom:1px solid var(--line)}
+.pair{flex:1;display:flex;align-items:center;gap:6px;font-weight:700;font-size:20px}
+.ib{height:44px;min-width:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:15px;display:inline-grid;place-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mute)}
+.on{color:var(--red)}.on .dot{background:var(--red);animation:p 1.2s infinite}
+@keyframes p{50%{opacity:.3}}
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left))}
+.wrap{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.empty{color:var(--mute);text-align:center;padding:10vh 8px;font-size:17px}
+.empty b{display:block;color:var(--ink);font-size:28px;line-height:1.15;margin-bottom:10px}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.src{color:var(--mute);font-size:calc(15px*var(--rs))}
+.dst{font-size:calc(23px*var(--rs));line-height:1.3;font-weight:500}
+.ln .ib{grid-column:2;grid-row:1/3;align-self:center;border:0;background:none;color:var(--mute)}
+.live{border-left:4px solid var(--red);padding:4px 0 4px 12px}
+.live .src{font-style:italic}.live .dst{opacity:.8}
+.dock{border-top:1px solid var(--line);padding:12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.dk{max-width:900px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mic{width:84px;height:84px;border-radius:50%;border:0;background:var(--red);color:#fff;display:grid;place-items:center;box-shadow:0 6px 20px rgb(229 50 45/.35);cursor:pointer}
+.mic.rec{background:var(--ink);color:var(--bg);box-shadow:0 0 0 7px rgb(229 50 45/.4)}
+.mic[disabled]{opacity:.35}
+form{display:flex;gap:8px;max-width:900px;margin:10px auto 0}
+form input{flex:1;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 12px;font-size:16px}
+.note{max-width:900px;margin:8px auto 0;font-size:13px;color:var(--mute);text-align:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="pair"><span id="fromL">EN</span>
+    <button class="ib" id="swap" aria-label="Поменять языки" style="border:0;background:none;min-width:36px;padding:0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg></button>
+    <span id="toL">RU</span></div>
+  <span class="chip" id="chip"><span class="dot"></span><span id="status">Готов</span></span>
+  <button class="ib" id="size" aria-label="Размер текста">Aa</button>
+</header>
+<main id="main">
+  <div class="wrap" id="log"><div class="empty" id="empty"><b id="emptyT">Нажми на микрофон и говори</b>Перевод появится здесь прямо во время речи.</div></div>
+  <div class="wrap" style="margin-top:16px"><div class="live" id="live" hidden><div class="src" id="liveS"></div><div class="dst" id="liveD"></div></div></div>
+</main>
+<div class="dock">
+  <div class="dk">
+    <button class="ib" id="clear">Очистить</button>
+    <button class="mic" id="mic" aria-label="Микрофон"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button class="ib" id="copy">Копировать</button>
+  </div>
+  <form id="form"><input id="txt" placeholder="Или впиши текст…" autocomplete="off" enterkeyhint="send"><button class="ib" type="submit">→</button></form>
+  <p class="note" id="note">Говори, и перевод пойдёт сразу.</p>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const L={en:{name:'EN',speech:'en-US',tts:'en-US',hint:'Нажми на микрофон и говори по-английски'},ru:{name:'RU',speech:'ru-RU',tts:'ru-RU',hint:'Нажми на микрофон и говори по-русски'}};
+let from='en',to='ru',lines=[],rec=null,want=false,liveCtl=null,liveTimer=0,lastFinal='',interim='';
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const load=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const sizes=[1,1.35,1.75];let si=load('size',0);
+const applySize=()=>document.documentElement.style.setProperty('--rs',sizes[si]);applySize();
+$('size').onclick=()=>{si=(si+1)%3;applySize();store('size',si)};
+const setNote=t=>$('note').textContent=t;
+const scrollDown=()=>{const m=$('main');m.scrollTop=m.scrollHeight};
+const setStatus=on=>{$('status').textContent=on?'Слушаю':'Готов';$('chip').classList.toggle('on',on);$('mic').classList.toggle('rec',on)};
+
+function applyLangs(){$('fromL').textContent=L[from].name;$('toL').textContent=L[to].name;$('emptyT').textContent=L[from].hint;store('from',from)}
+if(load('from','en')==='ru'){from='ru';to='en'}applyLangs();
+$('swap').onclick=()=>{const w=want;if(w)stopRec();[from,to]=[to,from];applyLangs();if(w)setTimeout(startRec,300)};
+
+async function gtx(t,sl,tl,signal){
+  const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl='+sl+'&tl='+tl+'&q='+encodeURIComponent(t),{signal});
+  if(!r.ok)throw new Error('gtx '+r.status);
+  const j=await r.json();return j[0].map(x=>x[0]).join('');
+}
+async function mym(t,sl,tl,signal){
+  const r=await fetch('https://api.mymemory.translated.net/get?langpair='+sl+'|'+tl+'&q='+encodeURIComponent(t),{signal});
+  const j=await r.json();return j.responseData.translatedText;
+}
+async function translate(t,signal,sl=from,tl=to){
+  try{return await gtx(t,sl,tl,signal)}
+  catch(e){if(e.name==='AbortError')throw e;return await mym(t,sl,tl,signal)}
+}
+
+function speak(text,lang,btn){
+  if(!('speechSynthesis' in window)||!text)return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.lang=lang;
+  const v=speechSynthesis.getVoices().find(v=>v.lang.replace('_','-').startsWith(lang.slice(0,2)));if(v)u.voice=v;
+  btn.style.color='var(--red)';u.onend=u.onerror=()=>btn.style.color='';
+  speechSynthesis.speak(u);
+}
+
+function renderLine(l){
+  $('empty').hidden=true;
+  const row=document.createElement('div');row.className='ln';
+  const s=document.createElement('div');s.className='src';s.textContent=l.src;
+  const d=document.createElement('div');d.className='dst';d.textContent=l.dst||'…';
+  const b=document.createElement('button');b.className='ib';b.setAttribute('aria-label','Озвучить');
+  b.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg>';
+  b.onclick=()=>speak(l.dst,L[l.to].tts,b);
+  row.append(s,d,b);$('log').append(row);
+  return d;
+}
+lines=load('lines',[]);lines.forEach(renderLine);setTimeout(scrollDown,0);
+
+async function finalize(t){
+  t=(t||'').trim();if(!t||t===lastFinal)return;lastFinal=t;
+  const l={src:t,dst:'',from,to};lines.push(l);
+  const d=renderLine(l);scrollDown();
+  try{l.dst=await translate(t,undefined,l.from,l.to);d.textContent=l.dst}
+  catch(e){d.textContent='Нет связи — перевод не получен.'}
+  lines=lines.slice(-200);store('lines',lines);scrollDown();
+}
+function clearLive(){clearTimeout(liveTimer);if(liveCtl)liveCtl.abort();liveCtl=null;$('live').hidden=true;$('liveS').textContent='';$('liveD').textContent=''}
+function partial(t){
+  if(!t||!t.trim()){clearLive();return}
+  $('live').hidden=false;$('liveS').textContent=t;scrollDown();
+  clearTimeout(liveTimer);
+  liveTimer=setTimeout(async()=>{
+    if(liveCtl)liveCtl.abort();const c=new AbortController();liveCtl=c;
+    try{const r=await translate(t,c.signal);if(liveCtl===c){$('liveD').textContent=r;scrollDown()}}catch(e){}
+  },300);
+}
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function startRec(){
+  if(!SR)return;
+  want=true;interim='';
+  rec=new SR();rec.lang=L[from].speech;rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=1;
+  rec.onstart=()=>setStatus(true);
+  rec.onresult=e=>{
+    let tmp='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const r=e.results[i];
+      if(r.isFinal){clearLive();interim='';finalize(r[0].transcript)}else tmp+=r[0].transcript;
+    }
+    interim=tmp;partial(tmp);
+  };
+  rec.onerror=e=>{
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;setNote('Нет доступа к микрофону. Настройки → Safari → Микрофон → Разрешить, и включи «Диктовку» в Настройки → Основные → Клавиатура.')}
+    else if(e.error==='network'){setNote('Распознаванию речи нужен интернет.')}
+  };
+  rec.onend=()=>{
+    if(interim){clearLive();finalize(interim);interim=''}
+    if(want){try{rec.start();return}catch(err){}}
+    want=false;setStatus(false);
+  };
+  try{rec.start()}catch(e){want=false;setStatus(false)}
+}
+function stopRec(){want=false;if(rec)try{rec.stop()}catch(e){}setStatus(false)}
+
+if(!SR){$('mic').disabled=true;setNote('Этот браузер не распознаёт речь. Открой в Safari или впиши текст.')}
+$('mic').onclick=()=>{if('speechSynthesis' in window)speechSynthesis.cancel();want?stopRec():startRec()};
+$('form').addEventListener('submit',e=>{e.preventDefault();const v=$('txt').value;$('txt').value='';clearLive();finalize(v)});
+$('txt').addEventListener('input',()=>partial($('txt').value));
+$('clear').onclick=()=>{lines=[];store('lines',lines);lastFinal='';[...$('log').querySelectorAll('.ln')].forEach(n=>n.remove());$('empty').hidden=false;clearLive()};
+$('copy').onclick=()=>{
+  const t=lines.map(l=>l.dst).filter(Boolean).join('\n');if(!t)return;
+  navigator.clipboard.writeText(t).then(()=>{$('copy').textContent='Готово';setTimeout(()=>$('copy').textContent='Копировать',1400)}).catch(()=>setNote('Не удалось скопировать.'));
+};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
