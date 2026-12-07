@@ -73,7 +73,7 @@ form input{flex:1;height:46px;border-radius:12px;border:1px solid var(--line);ba
 {
 const $=id=>document.getElementById(id);
 const L={en:{name:'EN',speech:'en-US',tts:'en-US',hint:'Нажми на микрофон и говори по-английски'},ru:{name:'RU',speech:'ru-RU',tts:'ru-RU',hint:'Нажми на микрофон и говори по-русски'}};
-let from='en',to='ru',lines=[],rec=null,want=false,liveCtl=null,liveTimer=0,lastFinal='',interim='';
+let from='en',to='ru',lines=[],rec=null,want=false,lastFinal='',interim='';
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const load=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
 const sizes=[1,1.35,1.75];let si=load('size',0);
@@ -127,19 +127,31 @@ async function finalize(t){
   t=(t||'').trim();if(!t||t===lastFinal)return;lastFinal=t;
   const l={src:t,dst:'',from,to};lines.push(l);
   const d=renderLine(l);scrollDown();
-  try{l.dst=await translate(t,undefined,l.from,l.to);d.textContent=l.dst}
+  try{l.dst=await tr(t,l.from,l.to);d.textContent=l.dst}
   catch(e){d.textContent='Нет связи — перевод не получен.'}
   lines=lines.slice(-200);store('lines',lines);scrollDown();
 }
-function clearLive(){clearTimeout(liveTimer);if(liveCtl)liveCtl.abort();liveCtl=null;$('live').hidden=true;$('liveS').textContent='';$('liveD').textContent=''}
+const cache=new Map();
+async function tr(t,sl=from,tl=to){
+  const k=sl+'|'+tl+'|'+t;if(cache.has(k))return cache.get(k);
+  const r=await translate(t,undefined,sl,tl);cache.set(k,r);
+  if(cache.size>300)cache.delete(cache.keys().next().value);
+  return r;
+}
+let busy=false,pendingT='',gen=0,silTimer=0;
+function clearLive(){gen++;pendingT='';clearTimeout(silTimer);$('live').hidden=true;$('liveS').textContent='';$('liveD').textContent=''}
 function partial(t){
   if(!t||!t.trim()){clearLive();return}
   $('live').hidden=false;$('liveS').textContent=t;scrollDown();
-  clearTimeout(liveTimer);
-  liveTimer=setTimeout(async()=>{
-    if(liveCtl)liveCtl.abort();const c=new AbortController();liveCtl=c;
-    try{const r=await translate(t,c.signal);if(liveCtl===c){$('liveD').textContent=r;scrollDown()}}catch(e){}
-  },300);
+  pendingT=t;pump();
+  clearTimeout(silTimer);
+  if(want&&rec)silTimer=setTimeout(()=>{try{rec.stop()}catch(e){}},1200);
+}
+async function pump(){
+  if(busy||!pendingT)return;
+  const t=pendingT,g=gen;pendingT='';busy=true;
+  try{const r=await tr(t);if(g===gen&&!$('live').hidden){$('liveD').textContent=r;scrollDown()}}catch(e){}
+  busy=false;if(pendingT)pump();
 }
 
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
